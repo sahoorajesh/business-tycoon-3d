@@ -86,6 +86,11 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           adb install -r app/build/outputs/apk/debug/app-debug.apk
+          # Put the emulator in landscape before launching the landscape-only activity.
+          # This avoids a startup orientation relaunch during LibGDX view initialization.
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 1
+          sleep 3
           adb logcat -c
           adb shell am start -W -n com.sahoorajesh.businesstycoon/.MainActivity
           sleep 25
