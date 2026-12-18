@@ -8,7 +8,7 @@
         <activity
             android:name=".MainActivity"
             android:screenOrientation="landscape"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
