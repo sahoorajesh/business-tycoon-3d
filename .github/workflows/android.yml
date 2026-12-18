@@ -27,8 +27,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # Install command-line tools and platform-tools. Do not request the
-      # removed legacy "tools" package.
+      # This action installs command-line tools and accepts Android SDK licenses.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -39,14 +38,12 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager was not found under $SDK_ROOT/cmdline-tools"
-            find "$SDK_ROOT" -maxdepth 4 -type f -name sdkmanager -print || true
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "Expected sdkmanager at $SDKMANAGER"
+            find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print || true
             exit 1
           fi
-          echo "Using sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Verify Android toolchain
