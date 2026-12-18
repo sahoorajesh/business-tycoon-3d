@@ -42,7 +42,7 @@ public class TycoonGame extends ApplicationAdapter {
     private int employees;
     private int desks;
     private int contractsCompleted;
-    private int activeContractProgress;
+    private float activeContractProgress;
     private int level;
     private float simTime;
     private float cameraAngle = 48f;
@@ -78,7 +78,7 @@ public class TycoonGame extends ApplicationAdapter {
         contractsCompleted = save.getInteger("contracts", 0);
         level = save.getInteger("level", 1);
         incomePerSecond = employees * 1.4;
-        activeContractProgress = save.getInteger("progress", 0);
+        activeContractProgress = save.getFloat("progress", 0f);
 
         buildOffice();
         Gdx.input.setInputProcessor(new InputAdapter() {
@@ -183,7 +183,7 @@ public class TycoonGame extends ApplicationAdapter {
         save.putInteger("desks", desks);
         save.putInteger("contracts", contractsCompleted);
         save.putInteger("level", level);
-        save.putInteger("progress", activeContractProgress);
+        save.putFloat("progress", activeContractProgress);
         save.flush();
     }
 
@@ -199,7 +199,7 @@ public class TycoonGame extends ApplicationAdapter {
         simTime += delta;
         cash += incomePerSecond * delta;
         if (activeContractProgress > 0) {
-            activeContractProgress += (int)(delta * 10);
+            activeContractProgress += delta * 10f;
             if (activeContractProgress >= 100) {
                 activeContractProgress = 0; contractsCompleted++;
                 double reward = 1800 + employees * 350;
@@ -251,7 +251,7 @@ public class TycoonGame extends ApplicationAdapter {
         font.draw(uiBatch, "Drag to orbit the office  •  Complete contracts to earn rewards", 18, 125);
         if (activeContractProgress > 0) {
             font.setColor(Color.GOLD);
-            font.draw(uiBatch, "CONTRACT IN PROGRESS  " + Math.min(100, activeContractProgress) + "%", w - 300, 125);
+            font.draw(uiBatch, "CONTRACT IN PROGRESS  " + Math.min(100, (int)activeContractProgress) + "%", w - 300, 125);
         }
         if (noticeTimer > 0) {
             font.setColor(Color.WHITE);
