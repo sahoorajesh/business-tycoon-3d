@@ -63,8 +63,81 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Verify APK output
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify APK output and native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          echo "Native libraries packaged in APK:"
+          unzip -Z1 "$APK" | grep -E '^lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/libgdx\.so
+      - name: Prepare emulator smoke-test script
+        shell: bash
+        run: |
+          mkdir -p ci
+          cat > ci/emulator-smoke-test.sh <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb logcat -c
+          adb shell am start -W -n com.sahoorajesh.businesstycoon/.MainActivity
+          sleep 25
+          adb logcat -d -v threadtime > startup-logcat.txt
+          app_pid="$(adb shell pidof com.sahoorajesh.businesstycoon | tr -d '\\r')"
+          if [[ -z "$app_pid" ]]; then
+            echo "FAIL: app process is not running after 25 seconds."
+            tail -n 300 startup-logcat.txt
+            exit 1
+          fi
+          echo "PASS: app process $app_pid remained alive for 25 seconds."
+          adb shell dumpsys activity activities > activity-state.txt
+          grep -E "mResumedActivity|topResumedActivity" activity-state.txt || true
+          adb shell screencap -p /sdcard/tycoon-startup.png
+          adb pull /sdcard/tycoon-startup.png startup-screen.png
+          EOF
+          chmod +x ci/emulator-smoke-test.sh
+
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-load -no-snapshot-save -camera-back none -camera-front none
+          disable-animations: true
+          disable-linux-hw-accel: false
+          script: bash ci/emulator-smoke-test.sh
+
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-tycoon-3d-emulator-diagnostics
+          path: |
+            startup-logcat.txt
+            startup-screen.png
+            activity-state.txt
+          if-no-files-found: ignore
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-tycoon-3d-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+ | sort
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            unzip -Z1 "$APK" | grep -qx "lib/$abi/libgdx.so" || {
+              echo "Missing libgdx.so for $abi in APK"
+              exit 1
+            }
+          done
 
       - name: Prepare emulator smoke-test script
         shell: bash
