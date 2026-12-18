@@ -121,12 +121,32 @@ public class TycoonGame extends ApplicationAdapter {
     }
 
     private void buildOffice() {
-        addModel(box(10f, 0.18f, 8f, new Color(0.72f, 0.76f, 0.79f, 1f)), 0, -0.12f, 0, 1, 1, 1);
-        addModel(box(10.2f, 0.12f, 0.16f, new Color(0.19f, 0.25f, 0.32f, 1f)), 0, 0.12f, -4f, 1, 1, 1);
-        addModel(box(10.2f, 0.12f, 0.16f, new Color(0.19f, 0.25f, 0.32f, 1f)), 0, 0.12f, 4f, 1, 1, 1);
-        addModel(box(0.16f, 0.12f, 8f, new Color(0.19f, 0.25f, 0.32f, 1f)), -5f, 0.12f, 0, 1, 1, 1);
-        addModel(box(0.16f, 0.12f, 8f, new Color(0.19f, 0.25f, 0.32f, 1f)), 5f, 0.12f, 0, 1, 1, 1);
+        // A warmer, furnished office shell instead of an isolated white platform.
+        Color floor = new Color(0.48f, 0.53f, 0.57f, 1f);
+        Color wall = new Color(0.16f, 0.22f, 0.29f, 1f);
+        Color trim = new Color(0.08f, 0.13f, 0.19f, 1f);
+        addModel(box(10f, 0.18f, 8f, floor), 0, -0.12f, 0, 1, 1, 1);
+        // Raised skirting and three enclosing walls create a readable room.
+        addModel(box(10.2f, 0.16f, 0.18f, trim), 0, 0.12f, -4f, 1, 1, 1);
+        addModel(box(10.2f, 0.16f, 0.18f, trim), 0, 0.12f, 4f, 1, 1, 1);
+        addModel(box(0.18f, 0.16f, 8f, trim), -5f, 0.12f, 0, 1, 1, 1);
+        addModel(box(0.18f, 0.16f, 8f, trim), 5f, 0.12f, 0, 1, 1, 1);
+        addModel(box(10f, 2.6f, 0.18f, wall), 0, 1.35f, -4f, 1, 1, 1);
+        addModel(box(0.18f, 2.6f, 8f, wall), -5f, 1.35f, 0, 1, 1, 1);
+        // Bright windows, wall panels and a company feature wall.
+        addModel(box(3.2f, 1.15f, 0.06f, new Color(0.20f,0.55f,0.68f,1f)), -1.9f, 1.75f, -3.88f, 1, 1, 1);
+        addModel(box(3.2f, 1.15f, 0.06f, new Color(0.20f,0.55f,0.68f,1f)), 2.0f, 1.75f, -3.88f, 1, 1, 1);
+        addModel(box(2.4f, 0.55f, 0.08f, new Color(0.10f,0.34f,0.42f,1f)), 0, 0.75f, -3.86f, 1, 1, 1);
+        // Subtle floor zones make the work area feel intentional.
+        addModel(box(8.8f, 0.025f, 2.5f, new Color(0.57f,0.60f,0.61f,1f)), 0, 0.0f, -1.5f, 1, 1, 1);
         for (int i = 0; i < desks; i++) addDesk(i);
+        // Small indoor plants at the room corners.
+        addModel(modelBuilder.createCylinder(0.42f,0.48f,0.42f,12,
+            new Material(ColorAttribute.createDiffuse(new Color(0.34f,0.20f,0.13f,1f))),
+            VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal), -4.1f,0.24f,-3.2f,1,1,1);
+        addModel(modelBuilder.createSphere(0.85f,1.0f,0.85f,12,12,
+            new Material(ColorAttribute.createDiffuse(new Color(0.18f,0.48f,0.30f,1f))),
+            VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal), -4.1f,0.92f,-3.2f,1,1,1);
     }
 
     private void addDesk(int index) {
@@ -293,14 +313,16 @@ public class TycoonGame extends ApplicationAdapter {
         font.getData().setScale(1.45f * scale);
         font.setColor(Color.WHITE);
         font.draw(uiBatch, "HIRE TEAMMATE", margin + 12f * scale, buttonY + buttonH - 28f * scale);
-        font.draw(uiBatch, "START PROJECT", margin + cardW + gap + 12f * scale, buttonY + buttonH - 28f * scale);
-        font.draw(uiBatch, "EXPAND OFFICE", margin + 2f * (cardW + gap) + 12f * scale, buttonY + buttonH - 28f * scale);
+        font.draw(uiBatch, "TAKE A CLIENT PROJECT", margin + cardW + gap + 12f * scale, buttonY + buttonH - 28f * scale);
+        font.draw(uiBatch, "UPGRADE WORKSPACE", margin + 2f * (cardW + gap) + 12f * scale, buttonY + buttonH - 28f * scale);
 
         font.getData().setScale(1.05f * scale);
-        font.setColor(new Color(0.88f, 0.93f, 0.97f, 1f));
-        font.draw(uiBatch, employees >= desks ? "Add a desk first" : "Add a worker", margin + 12f * scale, buttonY + 22f * scale);
-        font.draw(uiBatch, activeContractProgress > 0 ? "Your team is working" : "Earn money & XP", margin + cardW + gap + 12f * scale, buttonY + 22f * scale);
-        font.draw(uiBatch, "Create more workspaces", margin + 2f * (cardW + gap) + 12f * scale, buttonY + 22f * scale);
+        font.setColor(new Color(0.94f, 0.96f, 0.98f, 1f));
+        double hireCost = 1200 + employees * 500;
+        double officeCost = 2500 + desks * 900;
+        font.draw(uiBatch, employees >= desks ? "Need another desk" : "Cost  " + money.format(hireCost), margin + 12f * scale, buttonY + 22f * scale);
+        font.draw(uiBatch, activeContractProgress > 0 ? "Project running  •  " + Math.min(100,(int)activeContractProgress) + "%" : "Reward  " + money.format(1800 + employees * 350), margin + cardW + gap + 12f * scale, buttonY + 22f * scale);
+        font.draw(uiBatch, "Cost  " + money.format(officeCost), margin + 2f * (cardW + gap) + 12f * scale, buttonY + 22f * scale);
 
         if (noticeTimer > 0) {
             float noticeY = h - topH - 14f * scale;
