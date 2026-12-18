@@ -6,6 +6,8 @@ configurations {
     natives
 }
 
+def generatedJniDir = layout.buildDirectory.dir('generated/jniLibs')
+
 android {
     namespace 'com.sahoorajesh.businesstycoon'
     compileSdk 35
@@ -25,7 +27,7 @@ android {
 
     sourceSets {
         main {
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            jniLibs.srcDir(generatedJniDir)
         }
     }
 }
@@ -36,19 +38,52 @@ dependencies {
 
     natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a'
     natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a'
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86'
     natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64'
 }
 
-tasks.register('copyAndroidNatives', Copy) {
-    from {
-        configurations.natives.collect { zipTree(it) }
+// LibGDX publishes one native JAR per Android ABI. The .so files are at
+// the JAR root, so copy them into Android's required jniLibs/<abi>/ layout.
+tasks.register('copyAndroidNatives') {
+    outputs.dir(generatedJniDir)
+
+    doLast {
+        def outputRoot = generatedJniDir.get().asFile
+        delete(outputRoot)
+
+        def abiByClassifier = [
+            'natives-armeabi-v7a.jar': 'armeabi-v7a',
+            'natives-arm64-v8a.jar'  : 'arm64-v8a',
+            'natives-x86.jar'        : 'x86',
+            'natives-x86_64.jar'     : 'x86_64'
+        ]
+
+        configurations.natives.files.each { nativeJar ->
+            def abi = abiByClassifier.find { suffix, value ->
+                nativeJar.name.endsWith(suffix)
+            }?.value
+
+            if (abi == null) {
+                throw new GradleException("Unrecognized LibGDX native artifact: ${nativeJar.name}")
+            }
+
+            def abiDirectory = new File(outputRoot, abi)
+            project.copy {
+                from zipTree(nativeJar)
+                include '**/*.so'
+                eachFile { details ->
+                    details.path = details.name
+                }
+                includeEmptyDirs = false
+                into abiDirectory
+            }
+
+            if (!new File(abiDirectory, 'libgdx.so').isFile()) {
+                throw new GradleException("libgdx.so was not extracted for ABI ${abi} from ${nativeJar.name}")
+            }
+            logger.lifecycle("Packaged LibGDX native library for ${abi}")
+        }
     }
-    include 'lib/**/libgdx.so'
-    eachFile { details ->
-        details.path = details.path.replaceFirst('^lib/', '')
-    }
-    includeEmptyDirs = false
-    into layout.projectDirectory.dir('src/main/jniLibs')
 }
 
 tasks.named('preBuild').configure {
