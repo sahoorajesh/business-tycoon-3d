@@ -27,7 +27,6 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # This action installs command-line tools and accepts Android SDK licenses.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -81,21 +80,17 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-load -no-snapshot-save -camera-back none -camera-front none
           disable-animations: true
           disable-linux-hw-accel: false
-          script: |
-            set -euo pipefail
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb logcat -c
-            adb shell am start -W -n com.sahoorajesh.businesstycoon/.MainActivity
-            sleep 25
-            adb logcat -d -v threadtime > startup-logcat.txt
-            if ! adb shell pidof com.sahoorajesh.businesstycoon >/dev/null 2>&1; then
-              echo "App process is not running after launch."
-              tail -n 300 startup-logcat.txt
-              exit 1
-            fi
-            echo "Startup smoke test passed: app process remained alive for 25 seconds."
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true
-            adb shell screencap -p /sdcard/tycoon-startup.png
+          script: >-
+            set -euo pipefail &&
+            adb install -r app/build/outputs/apk/debug/app-debug.apk &&
+            adb logcat -c &&
+            adb shell am start -W -n com.sahoorajesh.businesstycoon/.MainActivity &&
+            sleep 25 &&
+            adb logcat -d -v threadtime > startup-logcat.txt &&
+            test -n "$(adb shell pidof com.sahoorajesh.businesstycoon)" &&
+            echo "Startup smoke test passed: app process remained alive for 25 seconds." &&
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true &&
+            adb shell screencap -p /sdcard/tycoon-startup.png &&
             adb pull /sdcard/tycoon-startup.png startup-screen.png
 
       - name: Upload emulator diagnostics
