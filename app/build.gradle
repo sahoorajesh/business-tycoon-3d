@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+configurations {
+    natives
+}
+
 android {
     namespace 'com.sahoorajesh.businesstycoon'
     compileSdk 35
@@ -18,12 +22,35 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+    }
 }
 
 dependencies {
     implementation 'com.badlogicgames.gdx:gdx:1.13.1'
     implementation 'com.badlogicgames.gdx:gdx-backend-android:1.13.1'
-    runtimeOnly 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a'
-    runtimeOnly 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a'
-    runtimeOnly 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64'
+
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a'
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a'
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64'
+}
+
+tasks.register('copyAndroidNatives', Copy) {
+    from {
+        configurations.natives.collect { zipTree(it) }
+    }
+    include 'lib/**/libgdx.so'
+    eachFile { details ->
+        details.path = details.path.replaceFirst('^lib/', '')
+    }
+    includeEmptyDirs = false
+    into layout.projectDirectory.dir('src/main/jniLibs')
+}
+
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('copyAndroidNatives')
 }
