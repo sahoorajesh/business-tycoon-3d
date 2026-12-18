@@ -46,7 +46,7 @@ public class TycoonGame extends ApplicationAdapter {
     private int level;
     private float simTime;
     private float cameraAngle = 48f;
-    private float cameraDistance = 12f;
+    private float cameraDistance = 9.2f;
     private String notice = "Welcome! Complete contracts to grow your company.";
     private float noticeTimer = 5f;
 
@@ -64,8 +64,8 @@ public class TycoonGame extends ApplicationAdapter {
         environment.set(new ColorAttribute(ColorAttribute.AmbientLight, 0.72f, 0.74f, 0.82f, 1f));
         environment.add(new DirectionalLight().set(0.95f, 0.92f, 0.82f, -1f, -0.8f, -0.4f));
 
-        camera = new PerspectiveCamera(55, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-        camera.position.set(8f, 8f, 10f);
+        camera = new PerspectiveCamera(48, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        camera.position.set(6.2f, 6.0f, 7.4f);
         camera.lookAt(0f, 0f, 0f);
         camera.near = 0.1f;
         camera.far = 100f;
@@ -89,7 +89,7 @@ public class TycoonGame extends ApplicationAdapter {
             @Override public boolean touchUp(int x, int y, int pointer, int button) {
                 float sx = x;
                 float sy = Gdx.graphics.getHeight() - y;
-                if (sy < 115) {
+                if (sy < Math.max(118f, Gdx.graphics.getHeight() * 0.19f)) {
                     if (sx < Gdx.graphics.getWidth() * 0.34f) hireEmployee();
                     else if (sx < Gdx.graphics.getWidth() * 0.67f) takeContract();
                     else upgradeOffice();
@@ -223,40 +223,93 @@ public class TycoonGame extends ApplicationAdapter {
 
     private void drawHud() {
         float w = Gdx.graphics.getWidth(), h = Gdx.graphics.getHeight();
+        float scale = Math.max(0.9f, Math.min(1.4f, h / 700f));
+        float topH = 82f * scale;
+        float bottomH = 132f * scale;
+        float margin = 12f * scale;
+        float gap = 9f * scale;
+        float cardW = (w - margin * 2f - gap * 2f) / 3f;
+
+        // Dark, high-contrast status header.
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(0.035f, 0.055f, 0.08f, 0.94f);
-        shapes.rect(0, h - 76, w, 76);
-        shapes.setColor(0.07f, 0.12f, 0.17f, 0.98f);
-        shapes.rect(0, 0, w, 105);
-        float bw = w / 3f;
+        shapes.setColor(0.035f, 0.055f, 0.085f, 0.97f);
+        shapes.rect(0, h - topH, w, topH);
+        shapes.setColor(0.08f, 0.13f, 0.19f, 0.98f);
+        shapes.rect(0, 0, w, bottomH);
+
+        // Three clearly separated action cards.
+        float buttonY = margin;
+        float buttonH = bottomH - margin * 2f;
+        Color[] buttonColors = {
+            new Color(0.10f, 0.39f, 0.30f, 1f),
+            new Color(0.12f, 0.32f, 0.52f, 1f),
+            new Color(0.43f, 0.27f, 0.12f, 1f)
+        };
         for (int i = 0; i < 3; i++) {
-            shapes.setColor(i == 0 ? new Color(0.12f,0.42f,0.32f,1f) : i == 1 ? new Color(0.12f,0.32f,0.52f,1f) : new Color(0.48f,0.30f,0.12f,1f));
-            shapes.rect(i * bw + 8, 12, bw - 16, 78);
+            float x = margin + i * (cardW + gap);
+            shapes.setColor(buttonColors[i]);
+            shapes.rect(x, buttonY, cardW, buttonH);
+            shapes.setColor(1f, 1f, 1f, 0.12f);
+            shapes.rect(x, buttonY + buttonH - 3f * scale, cardW, 3f * scale);
+        }
+
+        // Contract progress track.
+        if (activeContractProgress > 0) {
+            float trackW = Math.min(w * 0.34f, 260f * scale);
+            float trackX = w - trackW - margin;
+            float trackY = h - topH - 22f * scale;
+            shapes.setColor(0.16f, 0.20f, 0.25f, 1f);
+            shapes.rect(trackX, trackY, trackW, 7f * scale);
+            shapes.setColor(0.98f, 0.68f, 0.22f, 1f);
+            shapes.rect(trackX, trackY, trackW * Math.min(1f, activeContractProgress / 100f), 7f * scale);
         }
         shapes.end();
 
         uiBatch.begin();
+        // Readable type sizes scale with the available screen height.
+        font.getData().setScale(1.35f * scale);
         font.setColor(Color.WHITE);
-        font.draw(uiBatch, "BUSINESS TYCOON 3D", 18, h - 22);
-        font.setColor(new Color(0.38f, 0.88f, 0.68f, 1f));
-        font.draw(uiBatch, "CASH  " + money.format(cash), 18, h - 49);
-        font.setColor(Color.LIGHT_GRAY);
-        font.draw(uiBatch, "LEVEL " + level + "    TEAM " + employees + "/" + desks + "    CONTRACTS " + contractsCompleted, w * 0.48f, h - 31);
-        font.draw(uiBatch, "Revenue  " + money.format(incomePerSecond) + "/sec", w * 0.48f, h - 55);
+        font.draw(uiBatch, "MY COMPANY", margin + 3f * scale, h - 20f * scale);
+
+        font.getData().setScale(1.85f * scale);
+        font.setColor(new Color(0.42f, 0.92f, 0.70f, 1f));
+        font.draw(uiBatch, money.format(cash), margin + 3f * scale, h - 51f * scale);
+
+        float statsX = w * 0.48f;
+        font.getData().setScale(1.25f * scale);
         font.setColor(Color.WHITE);
-        font.draw(uiBatch, "HIRE", 24, 59);
-        font.draw(uiBatch, "Take Contract", bw + 22, 59);
-        font.draw(uiBatch, "Upgrade Office", bw * 2 + 22, 59);
-        font.setColor(new Color(0.78f, 0.85f, 0.9f, 1f));
-        font.draw(uiBatch, "Drag to orbit the office  •  Complete contracts to earn rewards", 18, 125);
+        font.draw(uiBatch, "LEVEL  " + level, statsX, h - 25f * scale);
+        font.draw(uiBatch, "TEAM  " + employees + "/" + desks, statsX + 112f * scale, h - 25f * scale);
+        font.draw(uiBatch, "CONTRACTS  " + contractsCompleted, statsX + 245f * scale, h - 25f * scale);
+        font.setColor(new Color(0.68f, 0.77f, 0.85f, 1f));
+        font.draw(uiBatch, "INCOME  " + money.format(incomePerSecond) + " / sec", statsX, h - 54f * scale);
+
         if (activeContractProgress > 0) {
-            font.setColor(Color.GOLD);
-            font.draw(uiBatch, "CONTRACT IN PROGRESS  " + Math.min(100, (int)activeContractProgress) + "%", w - 300, 125);
+            font.setColor(new Color(1f, 0.78f, 0.35f, 1f));
+            font.draw(uiBatch, "PROJECT  " + Math.min(100, (int)activeContractProgress) + "%", w - 155f * scale, h - topH - 7f * scale);
         }
+
+        // Action names and plain-language explanations make the next step obvious.
+        font.getData().setScale(1.45f * scale);
+        font.setColor(Color.WHITE);
+        font.draw(uiBatch, "HIRE TEAMMATE", margin + 12f * scale, buttonY + buttonH - 28f * scale);
+        font.draw(uiBatch, "START PROJECT", margin + cardW + gap + 12f * scale, buttonY + buttonH - 28f * scale);
+        font.draw(uiBatch, "EXPAND OFFICE", margin + 2f * (cardW + gap) + 12f * scale, buttonY + buttonH - 28f * scale);
+
+        font.getData().setScale(1.05f * scale);
+        font.setColor(new Color(0.88f, 0.93f, 0.97f, 1f));
+        font.draw(uiBatch, employees >= desks ? "Add a desk first" : "Add a worker", margin + 12f * scale, buttonY + 22f * scale);
+        font.draw(uiBatch, activeContractProgress > 0 ? "Your team is working" : "Earn money & XP", margin + cardW + gap + 12f * scale, buttonY + 22f * scale);
+        font.draw(uiBatch, "Create more workspaces", margin + 2f * (cardW + gap) + 12f * scale, buttonY + 22f * scale);
+
         if (noticeTimer > 0) {
-            font.setColor(Color.WHITE);
-            font.draw(uiBatch, notice, 18, h - 91);
+            float noticeY = h - topH - 14f * scale;
+            font.getData().setScale(1.15f * scale);
+            font.setColor(new Color(1f, 0.88f, 0.58f, 1f));
+            font.draw(uiBatch, notice, margin + 3f * scale, noticeY);
         }
+
+        font.getData().setScale(1f);
         uiBatch.end();
     }
 
