@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK and Emulator Smoke Test
 
 on:
   push:
@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,7 +59,43 @@ jobs:
       - name: Verify APK output
         run: test -s app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n com.sahoorajesh.businesstycoon/.MainActivity
+            sleep 25
+            adb logcat -d -v threadtime > startup-logcat.txt
+            if ! adb shell pidof com.sahoorajesh.businesstycoon >/dev/null 2>&1; then
+              echo "App process is not running after launch."
+              tail -n 300 startup-logcat.txt
+              exit 1
+            fi
+            echo "Startup smoke test passed: app process remained alive for 25 seconds."
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true
+            adb shell screencap -p /sdcard/tycoon-startup.png
+            adb pull /sdcard/tycoon-startup.png startup-screen.png
+
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-tycoon-3d-emulator-diagnostics
+          path: |
+            startup-logcat.txt
+            startup-screen.png
+          if-no-files-found: ignore
+
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: business-tycoon-3d-debug-apk
